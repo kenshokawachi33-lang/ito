@@ -131,6 +131,13 @@ details ol{padding-inline-start:1.3em}
 .chip span{font-size:12px;opacity:.7}
 .chip[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a2008}
 .chip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.c .face.w3{font-size:17px;letter-spacing:-.04em}
+.big.w3{font-size:clamp(46px,9.5vh,86px);letter-spacing:-.04em}
+.big.sm.w3{font-size:clamp(32px,6.5vh,58px)}
+.bead.w3{font-size:13px;letter-spacing:-.04em}
+.c.lift{z-index:3;box-shadow:0 12px 26px #0007,0 4px 0 var(--card2);scale:1.03}
+.c{transition:scale .2s,box-shadow .2s}
+.sortable-drag{opacity:1!important;box-shadow:0 18px 34px #0009;rotate:-1.5deg}
 .sortable-ghost{opacity:.35}
 .sortable-chosen{box-shadow:0 14px 30px #0008}
 .handle{cursor:grab}
@@ -216,6 +223,7 @@ const sfx=(k,n=0)=>{if(!SND.on)return;try{SND.ctx=SND.ctx||new (window.AudioCont
  if(k==='perfect')[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.09,.4,'triangle',.14));
  if(k==='end')[392,330,262].forEach((f,i)=>tone(f,i*.14,.35,'triangle',.12));
  if(k==='tap')tone(660,0,.05,'sine',.06);
+ if(k==='swap'){tone(420,0,.07,'triangle',.07);tone(560,.05,.08,'triangle',.06)}
 }catch(e){}};
 document.addEventListener('click',e=>{const b=e.target.closest('.sound');if(b){SND.on=!SND.on;try{localStorage.setItem('ito-snd',SND.on?'on':'off')}catch(_){}b.textContent='音 '+(SND.on?'ON':'OFF');b.setAttribute('aria-pressed',SND.on);sfx('tap');return}if(e.target.closest('.btn'))sfx('tap')});
 const themeBox=(extra='')=>`<div class="theme"><small>お題${S.theme.g?'・'+esc(S.theme.g):''}</small><strong>${esc(S.theme.t)}</strong><div class="scale"><span>1：${esc(S.theme.lo)}</span><span>100：${esc(S.theme.hi)}</span></div>${extra}</div>`;
@@ -316,7 +324,7 @@ function secret(){
  const mine=S.queue[S.qi];
  app.innerHTML=`${hud()}${themeBox()}<div class="panel fill center">
   <p class="dim" style="margin:0 0 4px">${esc(S.players[S.qi].name)} さんのカード${mine.length>1?`（${mine.length}枚）`:''}</p>
-  <div class="hand">${mine.map((c,j)=>`<div><div class="big pop num ${mine.length>1?'sm':''}">${c.n}</div>${mine.length>1?`<div class="tag">${MARK[j]}</div>`:''}<div class="meter"><i style="left:${c.n}%"></i></div></div>`).join('')}</div>
+  <div class="hand">${mine.map((c,j)=>`<div><div class="big pop num ${mine.length>1?'sm':''} ${c.n>99?'w3':''}">${c.n}</div>${mine.length>1?`<div class="tag">${MARK[j]}</div>`:''}<div class="meter"><i style="left:${c.n}%"></i></div></div>`).join('')}</div>
   <div class="scale" style="color:var(--dim)"><span>${esc(S.theme.lo)}</span><span>${esc(S.theme.hi)}</span></div>
   <p class="note" style="margin:6px 0">覚えたら伏せてください。言葉は並べるときに入力します。</p>
   <div class="foot"><button class="btn" id="ok">覚えた・カードを伏せる</button></div></div>`;
@@ -343,11 +351,27 @@ function table(){
   const b=e.target.closest('button');if(!b)return;
   const i=+(b.dataset.up??b.dataset.dn),t=b.dataset.up!=null?i-1:i+1;
   if(t<0||t>=S.order.length)return;
-  [S.order[i],S.order[t]]=[S.order[t],S.order[i]];table();
+  move(i,t);
+ };
+ /* FLIP：入れ替えたカードがスッと動くように */
+ const renum=()=>{[...line.children].forEach((li,k)=>{li.querySelector('[data-up]').dataset.up=k;li.querySelector('[data-dn]').dataset.dn=k});S.order=[...line.children].map(li=>li.dataset.id)};
+ const move=(i,t)=>{
+  const lis=[...line.children],top=new Map(lis.map(li=>[li,li.getBoundingClientRect().top]));
+  const a=lis[i],b=lis[t];
+  if(t<i)line.insertBefore(a,b);else line.insertBefore(b,a);
+  renum();sfx('swap');
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(const li of [a,b]){
+   const dy=top.get(li)-li.getBoundingClientRect().top;if(!dy||still)continue;
+   li.style.transition='none';li.style.transform=`translateY(${dy}px)`;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{li.style.transition='transform .3s cubic-bezier(.2,.9,.25,1.15),scale .2s,box-shadow .2s';li.style.transform=''}));
+  }
+  a.classList.add('lift');clearTimeout(a._lt);a._lt=setTimeout(()=>{a.classList.remove('lift');a.style.transition=''},320);
+  setTimeout(()=>a.scrollIntoView({block:'nearest',behavior:still?'auto':'smooth'}),40);
  };
  const chk=el=>{const bad=/[0-9０-９]/.test(el.value);el.classList.toggle('bad',bad);el.nextElementSibling.textContent=bad?'数字そのものは使えません':''};
  line.querySelectorAll('.exin').forEach(el=>{chk(el);el.oninput=()=>{byId[el.dataset.ex].expr=el.value.trim();chk(el)}});
- if(window.Sortable)Sortable.create(line,{animation:180,handle:'.handle',filter:'input',preventOnFilter:false,onEnd:()=>{S.order=[...line.children].map(li=>li.dataset.id);table()}});
+ if(window.Sortable)Sortable.create(line,{animation:180,handle:'.handle',filter:'input',preventOnFilter:false,onStart:()=>sfx('swap'),onEnd:e=>{renum();if(e.oldIndex!==e.newIndex)sfx('swap')}});
  $('#flip').onclick=reveal;
  $('#peek').onclick=peek;
 }
@@ -359,7 +383,7 @@ function peek(){
  const pick=()=>{ov.innerHTML=`<div class="panel ovp"><h2>だれの数字？</h2><p class="dim">確認する人だけが画面を見てください</p><div class="stackbtn">${S.players.map((p,i)=>`<button class="btn ghost" data-p="${i}">${esc(p.name)}</button>`).join('')}<button class="btn" id="pc">閉じる</button></div></div>`;
   ov.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>show(+b.dataset.p));ov.querySelector('#pc').onclick=close};
  const show=i=>{const mine=S.queue[i];
-  ov.innerHTML=`<div class="panel ovp"><p class="dim">${esc(S.players[i].name)} さんのカード</p><div class="hand">${mine.map((c,j)=>`<div><div class="big num sm">${c.n}</div>${mine.length>1?`<div class="tag">${MARK[j]}</div>`:''}</div>`).join('')}</div><div class="stackbtn"><button class="btn" id="hide">隠して閉じる</button><button class="btn ghost" id="other">ほかの人を選ぶ</button></div></div>`;
+  ov.innerHTML=`<div class="panel ovp"><p class="dim">${esc(S.players[i].name)} さんのカード</p><div class="hand">${mine.map((c,j)=>`<div><div class="big num sm ${c.n>99?'w3':''}">${c.n}</div>${mine.length>1?`<div class="tag">${MARK[j]}</div>`:''}</div>`).join('')}</div><div class="stackbtn"><button class="btn" id="hide">隠して閉じる</button><button class="btn ghost" id="other">ほかの人を選ぶ</button></div></div>`;
   ov.querySelector('#hide').onclick=close;ov.querySelector('#other').onclick=pick};
  ov.onkeydown=e=>{if(e.key==='Escape')close()};
  document.body.appendChild(ov);pick();ov.querySelector('button').focus();
@@ -381,7 +405,7 @@ function reveal(){
   li.scrollIntoView({block:'nearest',behavior:'smooth'});
   f.classList.add('flip');sfx('flip');
   setTimeout(()=>{
-   f.textContent=c.n;f.classList.add('up');
+   f.textContent=c.n;f.classList.add('up');if(c.n>99)f.classList.add('w3');
    const st=document.createElement('span');
    if(c.n<max){li.classList.add('miss');miss++;st.className='stamp x';st.textContent='×';sfx('miss');const fl=document.createElement('div');fl.className='flash';document.body.appendChild(fl);setTimeout(()=>fl.remove(),600)}
    else{li.classList.add('ok');max=c.n;streak++;st.className='stamp o';st.textContent='○';sfx('ok',streak)}
@@ -394,7 +418,7 @@ function reveal(){
 function finish(miss,placed,again){
  const sorted=[...S.cards].sort((a,b)=>a.n-b.n),n=S.cards.length,perfect=!miss;
  let mx=0;const beads=placed.map((c,i)=>{const bad=c.n<mx;if(!bad)mx=c.n;return{n:c.n,bad}});
- const chain=beads.map((b,i)=>(i?`<i class="${b.bad?'brk':'lnk'}"></i>`:'')+`<span class="bead ${b.bad?'x':''}" style="animation-delay:${i*60}ms">${b.n}</span>`).join('');
+ const chain=beads.map((b,i)=>(i?`<i class="${b.bad?'brk':'lnk'}"></i>`:'')+`<span class="bead ${b.bad?'x':''} ${b.n>99?'w3':''}" style="animation-delay:${i*60}ms">${b.n}</span>`).join('');
  const sub=perfect?'糸がひとつにつながった！':miss===1?'おしい！あと1枚':miss/n<.5?'いい線いってる！':'糸がほつれちゃった…';
  const ov=overlay(`<div class="panel result ovp pop${perfect?' perfect':''}" style="width:min(480px,100%)"><div class="scr"><h2>${perfect?'パーフェクト！':'ミス '+miss+' 枚'}</h2><p class="sub">${sub}</p>
   <div class="beads" aria-label="めくった順の数字">${chain}</div>
