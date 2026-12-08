@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ito オンライン卓</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 友だちと囲むテーブルゲーム。明るく、遊び心、でも操作は迷わない
+   IDEA: 赤い糸で数字カードがつながるカードテーブル
+   PICTURE: 濃紺のフェルト卓に並ぶクリーム色のカード、上に赤い糸
+   COLOUR and TYPE: 藍 #1c2347 / クリーム #f7efe0 / 糸の赤 #e0433f、Dela Gothic One + Zen Maru Gothic
+   LAYOUT: 1カラム中央寄せ、上にお題とライフ、中央にカード列、下に主ボタン */
+:root{color-scheme:light dark;--bg:light-dark(#1c2347,#12162e);--felt:light-dark(#252d5a,#1a1f3f);--card:#f7efe0;--card2:#efe3cc;--ink:#f4f1ea;--dim:light-dark(#b9bfdc,#9aa1c4);--red:#e0433f;--gold:#f2b84b;--cardink:#2a2440}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 70% at 50% -10%,light-dark(#33407f,#232b5c),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.6 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+html,body{height:100%}
+#app{max-width:640px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));overflow:hidden}
+.fill{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.scr{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;margin:0 -6px;padding:0 6px}
+html,body{overscroll-behavior:none}
+.theme.thin{padding:7px 12px;border-radius:12px;box-shadow:0 4px 0 var(--card2)}
+.theme.thin small{display:inline;margin-right:6px}
+.theme.thin strong{display:inline;font-size:clamp(17px,4.4vw,22px)}
+.theme.thin .scale{margin-top:2px;font-size:12px}
+.grip{width:30px;align-self:stretch;display:grid;place-items:center;color:#2a2440aa;background:#2a24400d;font-size:18px;letter-spacing:-3px;cursor:grab;touch-action:none;border-radius:8px}
+.grip:active{background:#2a244012}
+.center{justify-content:center;text-align:center}
+.foot{flex:none;display:grid;gap:8px}
+.foot .row>*{flex:1}
+.btn.sm{min-height:42px;font-size:15px;padding:8px 12px}
+.linkbtn{appearance:none;border:0;background:#ffffff14;color:var(--ink);border-radius:99px;padding:4px 12px;min-height:32px;font:700 14px "Zen Maru Gothic",sans-serif;cursor:pointer}
+h1,h2,.num,.logo{font-family:"Dela Gothic One","Zen Maru Gothic",sans-serif;font-weight:400}
+h2{font-size:clamp(24px,5vw,34px);line-height:1.15;margin:0 0 12px;text-wrap:balance}
+p{margin:0 0 12px}
+.dim{color:var(--dim)}
+.btn{appearance:none;border:0;border-radius:14px;min-height:48px;padding:10px 22px;font:700 17px "Zen Maru Gothic",sans-serif;cursor:pointer;background:var(--red);color:#fff;box-shadow:0 4px 0 #9e2724;transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9e2724}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px #ffffff40}
+.btn.gold{background:var(--gold);color:#2a2008;box-shadow:0 4px 0 #a97a1f}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.stackbtn{display:grid;gap:12px;margin-top:20px}
+.panel{background:var(--felt);border-radius:22px;padding:clamp(14px,3.5vw,24px);box-shadow:inset 0 0 0 1px #ffffff14,0 18px 40px #0004}
+input,select,textarea{font:16px "Zen Maru Gothic",sans-serif;border-radius:12px;border:2px solid #ffffff2a;background:#0d112a;color:var(--ink);padding:8px 12px;min-height:44px;width:100%}
+label{display:block;font-weight:700;margin:10px 0 5px;font-size:15px}
+/* title */
+.hero{text-align:center;justify-content:center}
+.logo{font-size:clamp(72px,min(22vw,15vh),140px);line-height:1;letter-spacing:.02em;margin:0;color:var(--card)}
+.thread{width:100%;height:clamp(40px,8vh,80px);display:block}
+.fan{display:flex;justify-content:center;gap:0;margin:-6px 0 12px;height:clamp(100px,17vh,150px)}
+.fan .mini{width:clamp(60px,10vh,84px);height:clamp(86px,14vh,120px);margin:0 -10px;border-radius:12px;background:var(--card);color:var(--red);display:grid;place-items:center;font:40px "Dela Gothic One";box-shadow:0 10px 24px #0006;transform-origin:50% 120%}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:10px;text-align:start}
+.mode{background:var(--felt);border-radius:20px;padding:20px;border:0;color:var(--ink);text-align:start;cursor:pointer;font:inherit;box-shadow:inset 0 0 0 2px #ffffff18}
+.mode:hover{box-shadow:inset 0 0 0 2px var(--gold)}
+.mode b{display:block;font:22px "Dela Gothic One";margin-bottom:4px}
+details{margin-top:22px;background:#ffffff0c;border-radius:16px;padding:6px 18px;text-align:start}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details ol{padding-inline-start:1.3em}
+/* hud */
+.hud{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lives{display:flex;gap:4px;font-size:22px;letter-spacing:2px}
+.lives .off{opacity:.2}
+.tag{background:#ffffff14;border-radius:99px;padding:4px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.theme{flex:none;background:var(--card);color:var(--cardink);border-radius:16px;padding:10px 16px;margin-bottom:6px;position:relative;box-shadow:0 8px 0 var(--card2)}
+.theme small{display:block;font-weight:700;color:#8a7f6a;font-size:13px}
+.theme strong{font:clamp(20px,5vw,28px)/1.25 "Dela Gothic One";display:block}
+.scale{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:13px;margin-top:4px;color:#6b6250}
+/* secret card */
+.big{height:clamp(150px,34vh,320px);aspect-ratio:5/7;margin:4px auto 18px;background:var(--card);border-radius:22px;display:grid;place-items:center;color:var(--red);font:clamp(64px,13vh,120px) "Dela Gothic One";box-shadow:0 14px 0 var(--card2),0 30px 50px #0007;position:relative}
+.big::after{content:"";position:absolute;inset:12px;border:2px dashed #e0433f55;border-radius:14px}
+.meter{height:12px;border-radius:99px;background:linear-gradient(90deg,#7fb2ff,#f2b84b,#e0433f);position:relative;margin:8px 0 4px}
+.meter i{position:absolute;top:-6px;width:4px;height:24px;background:#fff;border-radius:2px;transform:translateX(-50%)}
+/* line */
+.ends{flex:none;display:flex;justify-content:space-between;font-weight:700;color:var(--gold);font-size:13px;margin:0 4px}
+#line{list-style:none;margin:0;padding:2px 0;display:grid;gap:8px;position:relative;align-content:start}
+#line::before{content:none}
+.c::before{content:"";position:absolute;left:28px;top:-10px;height:calc(50% + 10px);width:4px;border-radius:2px;background:#e0433f55;z-index:0}
+.c:first-child::before{display:none}
+.c.ok::before{background:var(--red);box-shadow:0 0 10px #e0433fcc}
+.c.miss::before{background:repeating-linear-gradient(#e0433f 0 4px,transparent 4px 9px);opacity:.6}
+.c{display:grid;grid-template-columns:48px 1fr auto auto;align-items:center;gap:10px;background:var(--card);color:var(--cardink);border-radius:14px;padding:6px 8px 6px 6px;position:relative;box-shadow:0 4px 0 var(--card2);touch-action:pan-y}
+.c .face{width:44px;height:54px;border-radius:10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 64'%3E%3Crect x='4' y='4' width='44' height='56' rx='7' fill='none' stroke='%23f7efe0' stroke-opacity='.18' stroke-width='1.5'/%3E%3Cpath d='M10 52 C18 8 30 58 42 12' fill='none' stroke='%23e0433f' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='33' r='4' fill='%23f2b84b'/%3E%3C/svg%3E") center/100% 100% no-repeat,var(--cardink);color:transparent;display:grid;place-items:center;font:24px "Dela Gothic One";position:relative;z-index:1;transition:transform .35s,background .35s}
+.c .face.up{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.c .face.flip{animation:flip .36s ease-in-out}
+@keyframes flip{50%{transform:rotateY(90deg) scale(1.08)}}
+.c .who{font-size:12px;line-height:1.3;font-weight:700;color:#7d7461}
+.c .expr{font-weight:900;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+.c .mv{display:flex;flex-direction:column;gap:3px}
+.c .mv button{width:42px;height:26px;border-radius:8px;border:0;background:#2a244018;color:var(--cardink);font-size:16px;cursor:pointer}
+.c.mine{box-shadow:0 4px 0 var(--card2),inset 0 0 0 3px var(--gold)}
+.c.miss{background:#ffd9d6}
+.stamp{position:absolute;right:10px;top:50%;width:40px;height:40px;margin-top:-20px;border-radius:50%;display:grid;place-items:center;font:26px "Dela Gothic One";animation:stamp .4s cubic-bezier(.2,1.8,.4,1) both;pointer-events:none}
+.stamp.o{color:#2f8f5f;box-shadow:inset 0 0 0 3px #2f8f5f}
+.stamp.x{color:#fff;background:var(--red);transform:rotate(-12deg)}
+@keyframes stamp{from{transform:scale(2.4) rotate(-20deg);opacity:0}}
+.c.miss{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.c.ok .face.up{box-shadow:inset 0 0 0 2px var(--red),0 0 0 4px #e0433f22}
+.flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(transparent 50%,#e0433f66);animation:fade .5s forwards;z-index:20}
+@keyframes fade{to{opacity:0}}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+/* result */
+.result h2{font-size:clamp(30px,8vw,48px);margin:2px 0}
+.result.perfect{background:linear-gradient(160deg,#3a2f12,#252d5a 60%);box-shadow:inset 0 0 0 2px var(--gold),0 0 60px #f2b84b44}
+.result.perfect h2{color:var(--gold);text-shadow:0 3px 0 #a97a1f}
+.result .sub{color:var(--dim);font-weight:700}
+.beads{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;row-gap:10px;margin:12px auto 10px;max-width:560px}
+.bead{width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--cardink);display:grid;place-items:center;font:17px "Dela Gothic One";box-shadow:0 3px 0 var(--card2);animation:pop .4s both}
+.bead.x{background:var(--red);color:#fff;box-shadow:0 3px 0 #9e2724}
+.result.perfect .bead{background:var(--gold);color:#2a2008;box-shadow:0 3px 0 #a97a1f,0 0 16px #f2b84b88}
+.lnk{width:16px;height:4px;background:var(--red);border-radius:2px}
+.result.perfect .lnk{background:var(--gold)}
+.brk{width:20px;height:16px;position:relative}
+.brk::before,.brk::after{content:"";position:absolute;top:6px;width:7px;height:4px;background:var(--red);border-radius:2px}
+.brk::before{left:0;transform:rotate(-25deg)}.brk::after{right:0;transform:rotate(25deg)}
+.score{font:clamp(20px,5vw,26px) "Dela Gothic One";color:var(--gold)}
+/* handoff */
+.big.back{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 64'%3E%3Crect x='4' y='4' width='44' height='56' rx='7' fill='none' stroke='%23f7efe0' stroke-opacity='.18' stroke-width='1.5'/%3E%3Cpath d='M10 52 C18 8 30 58 42 12' fill='none' stroke='%23e0433f' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='33' r='4' fill='%23f2b84b'/%3E%3C/svg%3E") center/100% 100% no-repeat,var(--cardink);color:var(--card);box-shadow:0 14px 0 #120f22,0 30px 50px #0007}
+.big.back::after{display:none}
+.ribbon{position:absolute;left:-14px;right:-14px;bottom:18%;background:var(--red);color:#fff;font:clamp(18px,5vw,24px) "Zen Maru Gothic";font-weight:900;padding:8px 10px;border-radius:6px;box-shadow:0 4px 0 #9e2724;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sound{appearance:none;border:0;background:#ffffff14;color:var(--ink);border-radius:99px;padding:4px 12px;min-height:32px;font:700 14px "Zen Maru Gothic",sans-serif;cursor:pointer}
+@media(prefers-reduced-motion:no-preference){.fan .mini{animation:bob 3.2s ease-in-out infinite}.fan .mini:nth-child(2){animation-delay:-.8s}.fan .mini:nth-child(3){animation-delay:-1.6s}.fan .mini:nth-child(4){animation-delay:-2.4s}
+@keyframes bob{50%{translate:0 -8px}}}
+@media(prefers-reduced-motion:reduce){.c.miss,.stamp,.c .face.flip,.bead{animation:none}}
+.exin{min-height:38px;padding:4px 10px;background:#fff;color:var(--cardink);border-color:#2a244026;font-weight:700;margin-top:2px}
+.exin.bad{border-color:var(--red)}.warn{color:var(--red);font-size:13px;font-weight:700}
+.hand{display:flex;justify-content:center;gap:14px;flex-wrap:wrap}.hand>div{display:grid;justify-items:center;gap:6px}
+.big.sm{height:clamp(120px,25vh,220px);font-size:clamp(44px,9vh,80px);margin:4px auto 16px}.hand .meter{width:100%;min-width:120px}
+.ov{position:fixed;inset:0;background:#0b0e22e8;display:grid;place-items:center;padding:16px;z-index:10;overflow-y:auto}
+.ovp{max-height:calc(100dvh - 32px);display:flex;flex-direction:column}
+.ovp .scr{flex:0 1 auto}
+.ovp{width:min(440px,100%);text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{appearance:none;border:2px solid #ffffff30;background:transparent;color:var(--ink);border-radius:99px;min-height:38px;padding:4px 12px;font:700 14px "Zen Maru Gothic",sans-serif;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip span{font-size:12px;opacity:.7}
+.chip[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a2008}
+.chip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.c .face.w3{font-size:17px;letter-spacing:-.04em}
+.big.w3{font-size:clamp(46px,9.5vh,86px);letter-spacing:-.04em}
+.big.sm.w3{font-size:clamp(32px,6.5vh,58px)}
+.bead.w3{font-size:13px;letter-spacing:-.04em}
+.c.lift{z-index:3;box-shadow:0 12px 26px #0007,0 4px 0 var(--card2);scale:1.03}
+.c{transition:scale .2s,box-shadow .2s}
+.c.drag{z-index:5;box-shadow:0 18px 34px #0009;rotate:-1.2deg;scale:1.03}
+.sortable-ghost{opacity:.35}
+.sortable-chosen{box-shadow:0 14px 30px #0008}
+.handle{cursor:grab}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500}.chk input{width:22px;min-height:22px}
+.players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.players .row{gap:4px;flex-wrap:nowrap}
+.players input{min-height:40px;padding:6px 10px}
+.players .mini-x{width:34px;height:40px;flex:none}
+.players .row input{flex:1}
+.mini-x{width:44px;height:46px;border-radius:12px;border:0;background:#ffffff14;color:var(--ink);font-size:20px;cursor:pointer}
+.result{text-align:center}
+.result .num{font-size:clamp(52px,14vw,88px);line-height:1;margin:6px 0 10px;color:var(--gold)}
+.note{font-size:13px;color:var(--dim);margin-top:10px}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{transform:scale(.7) rotate(-6deg);opacity:0}}}
+
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+
+/* 標準のお題（ジャンル別）：[お題, 1の意味, 100の意味] */
+const GENRES=[
+ {g:'食べ物・飲み物',list:[
+  ['食べ物の辛さ','辛くない','激辛'],['人気の給食メニュー','不人気','大人気'],['朝ごはんにうれしいもの','うれしくない','最高'],['高級そうな食べ物','庶民的','超高級'],
+  ['コンビニで買いたいもの','買わない','毎回買う'],['おにぎりの具の人気','不人気','大人気'],['ラーメンのトッピング','いらない','必須'],['お弁当に入っていてうれしいおかず','がっかり','大当たり'],
+  ['甘いもの','甘くない','激甘'],['お酒のおつまみに合うもの','合わない','最高に合う'],['カロリーが高そうな食べ物','ヘルシー','高カロリー'],['好きなアイス','普通','大好き'],
+  ['お祭りの屋台で買いたいもの','買わない','絶対買う'],['最後の晩餐に食べたいもの','いらない','これしかない'],['飲み物の人気','不人気','大人気'],['においが強い食べ物','無臭','強烈']]},
+ {g:'生き物・自然',list:[
+  ['生き物の大きさ','小さい','大きい'],['なりたい動物','なりたくない','なりたい'],['強そうな生き物','弱そう','最強'],['ペットにしたい動物','したくない','今すぐ飼いたい'],
+  ['かわいい生き物','かわいくない','かわいすぎる'],['長生きしそうな生き物','短命','長寿'],['速い生き物','遅い','速い'],['毒がありそうな生き物','安全','猛毒'],
+  ['水族館で見たい生き物','見なくていい','絶対見たい'],['熱いもの','冷たい','熱い'],['好きな天気','嫌い','大好き'],['きれいな景色','ふつう','絶景'],
+  ['高いもの（高さ）','低い','高い'],['重いもの','軽い','重い'],['好きな花','ふつう','大好き'],['怖い自然現象','怖くない','めちゃ怖い']]},
+ {g:'日常・生活',list:[
+  ['ものの値段','安い','高い'],['便利な道具','不便','ないと困る'],['眠くなるもの','目が覚める','即寝る'],['うるさいもの','静か','爆音'],
+  ['朝やりたくないこと','平気','絶対イヤ'],['休日の過ごし方','つまらない','最高'],['家にあってうれしい家電','いらない','必須'],['ついやってしまうこと','やらない','毎日やる'],
+  ['なくすと困るもの','困らない','人生終わる'],['時間がかかること','一瞬','永遠'],['面倒な家事','楽','超面倒'],['お金をかけたいもの','かけない','いくらでも'],
+  ['もらってうれしいプレゼント','微妙','最高'],['痛そうなこと','痛くない','激痛'],['住みたい家の条件','どうでもいい','絶対ゆずれない'],['疲れること','疲れない','ヘトヘト']]},
+ {g:'学校・仕事',list:[
+  ['モテそうな職業','モテない','モテる'],['なりたい職業','なりたくない','なりたい'],['給料が高そうな仕事','安い','高い'],['大変そうな仕事','楽','激務'],
+  ['好きな教科','嫌い','大好き'],['テンションが上がる学校行事','下がる','爆上がり'],['怒られそうなこと','セーフ','大目玉'],['テスト前にやりがちなこと','やらない','必ずやる'],
+  ['先生に言われてうれしい言葉','うれしくない','最高'],['会議でありがちなこと','ない','毎回ある'],['バイトで大変なこと','楽','地獄'],['面接で聞かれたら困る質問','余裕','答えられない'],
+  ['サークルで盛り上がる瞬間','盛り上がらない','最高潮'],['頭がよさそうなもの','そうでもない','天才'],['リーダーに必要な力','いらない','いちばん大事'],['月曜日に起きてほしいこと','どうでもいい','起きてほしい']]},
+ {g:'エンタメ・遊び',list:[
+  ['子どもに人気の遊び','人気なし','大人気'],['映画の怪物の強さ','弱い','最強'],['ゲームのボスの強さ','弱い','ラスボス級'],['盛り上がるパーティーゲーム','しらける','爆盛り上がり'],
+  ['カラオケで盛り上がる曲','盛り上がらない','最高潮'],['怖い映画のシーン','怖くない','トラウマ'],['好きな漫画のジャンル','読まない','大好き'],['スポーツの激しさ','おだやか','激しい'],
+  ['テーマパークのアトラクション','退屈','最高'],['かっこいい必殺技','ダサい','かっこいい'],['ヒーローの能力','いらない','最強'],['遊園地の乗り物の怖さ','怖くない','絶叫'],
+  ['趣味にしたいこと','興味なし','今すぐ始めたい'],['動画でつい見てしまうもの','見ない','止まらない'],['冬に楽しいこと','楽しくない','最高'],['夏に楽しいこと','楽しくない','最高']]},
+ {g:'気持ち・シチュエーション',list:[
+  ['テンションが上がる出来事','下がる','爆上がり'],['怖いもの','怖くない','めちゃ怖い'],['恥ずかしいこと','平気','消えたい'],['イライラすること','気にならない','激怒'],
+  ['感動すること','何も感じない','号泣'],['ドキドキする瞬間','平常心','心臓バクバク'],['言われてうれしい言葉','うれしくない','最高'],['気まずい瞬間','平気','逃げたい'],
+  ['緊張すること','リラックス','ガチガチ'],['悲しいこと','平気','号泣'],['ほっとする瞬間','落ち着かない','最高に安心'],['笑ってしまうこと','笑えない','爆笑'],
+  ['ついてない出来事','ラッキー','最悪'],['許せないこと','許せる','絶対許さない'],['自慢したいこと','しない','言いふらしたい'],['泣けるシチュエーション','泣けない','号泣']]},
+ {g:'もしも・妄想',list:[
+  ['無人島に持っていきたいもの','いらない','絶対ほしい'],['ほしい超能力','いらない','絶対ほしい'],['タイムマシンで行きたい時代','行きたくない','今すぐ行きたい'],['宝くじが当たったら買いたいもの','買わない','真っ先に買う'],
+  ['旅行で行きたい場所','行きたくない','今すぐ行きたい'],['生まれ変わったらなりたいもの','なりたくない','なりたい'],['ゾンビの世界で役立つもの','役立たない','命綱'],['宇宙に持っていきたいもの','いらない','必須'],
+  ['ドラゴンが苦手そうなもの','平気','弱点'],['異世界で生き残れそうな職業','すぐやられる','最強'],['魔法で消したいもの','消さない','今すぐ消したい'],['ロボットにやってほしいこと','自分でやる','全部任せたい'],
+  ['かっこいい名前','ダサい','かっこいい'],['強そうな言葉','弱そう','最強'],['大人っぽいもの','子どもっぽい','大人っぽい'],['人生で大事なもの','どうでもいい','いちばん大事']]}
+];
+const THEMES=GENRES.flatMap(G=>G.list.map(([t,lo,hi])=>({t,lo,hi,g:G.g})));
+
+/* 自分で作ったお題（このブラウザに保存） */
+const themeForm=(id)=>`<div class="tf"><input id="${id}t" maxlength="30" placeholder="お題（例：サークルで盛り上がる曲）" aria-label="お題"><div class="row" style="margin-top:8px"><input id="${id}lo" maxlength="12" placeholder="1 の意味（例：低い）" style="flex:1" aria-label="1の意味"><input id="${id}hi" maxlength="12" placeholder="100 の意味（例：高い）" style="flex:1" aria-label="100の意味"></div></div>`;
+const readForm=id=>{const t=$('#'+id+'t').value.trim();if(!t){$('#'+id+'t').focus();return null}return{t,lo:$('#'+id+'lo').value.trim()||'小さい',hi:$('#'+id+'hi').value.trim()||'大きい'}};
+
+let S={};
+const hud=(q)=>`<div class="hud"><div class="row" style="gap:6px">${q?'<button class="linkbtn" id="quit">← タイトル</button>':''}<span class="tag">ラウンド ${S.round}</span><span class="tag">1人 ${S.per} 枚</span></div><button class="sound" type="button" aria-pressed="${SND.on}">音 ${SND.on?'ON':'OFF'}</button></div>`;
+/* 効果音（Web Audio、外部ファイルなし） */
+const SND={on:true,ctx:null};
+try{SND.on=localStorage.getItem('ito-snd')!=='off'}catch(e){}
+const tone=(f,t0,d,type='sine',v=.15)=>{const c=SND.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,c.currentTime+t0);g.gain.setValueAtTime(0,c.currentTime+t0);g.gain.linearRampToValueAtTime(v,c.currentTime+t0+.01);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+t0+d);o.connect(g).connect(c.destination);o.start(c.currentTime+t0);o.stop(c.currentTime+t0+d+.05)};
+const sfx=(k,n=0)=>{if(!SND.on)return;try{SND.ctx=SND.ctx||new (window.AudioContext||window.webkitAudioContext)();SND.ctx.resume();
+ if(k==='flip')tone(900,0,.06,'triangle',.08);
+ if(k==='ok')tone(520*Math.pow(2,Math.min(n,12)/12),0,.18,'triangle');
+ if(k==='miss'){tone(160,0,.28,'sawtooth',.12);tone(110,.08,.3,'sawtooth',.1)}
+ if(k==='perfect')[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.09,.4,'triangle',.14));
+ if(k==='end')[392,330,262].forEach((f,i)=>tone(f,i*.14,.35,'triangle',.12));
+ if(k==='tap')tone(660,0,.05,'sine',.06);
+ if(k==='swap'){tone(420,0,.07,'triangle',.07);tone(560,.05,.08,'triangle',.06)}
+}catch(e){}};
+document.addEventListener('click',e=>{const b=e.target.closest('.sound');if(b){SND.on=!SND.on;try{localStorage.setItem('ito-snd',SND.on?'on':'off')}catch(_){}b.textContent='音 '+(SND.on?'ON':'OFF');b.setAttribute('aria-pressed',SND.on);sfx('tap');return}if(e.target.closest('.btn'))sfx('tap')});
+const themeBox=(extra='')=>`<div class="theme"><small>お題${S.theme.g?'・'+esc(S.theme.g):''}</small><strong>${esc(S.theme.t)}</strong><div class="scale"><span>1：${esc(S.theme.lo)}</span><span>100：${esc(S.theme.hi)}</span></div>${extra}</div>`;
+
+/* ---------- タイトル ---------- */
+const RULES=`<ol style="text-align:start;padding-inline-start:1.3em;margin:0">
+   <li>全員に1〜100の数字カードが配られる。自分の数字は言っちゃダメ。</li>
+   <li>並べるとき、お題に合わせて自分の数字を言葉で表して入力する（例：生き物の大きさで50なら「人間」）。</li>
+   <li>みんなの言葉をヒントに、カードを小さい順に並べる。</li>
+   <li>上から順にめくって、前のカードより小さい数字が出たらミス。全部順番どおりならパーフェクト！</li></ol>`;
+function overlay(html){const ov=document.createElement('div');ov.className='ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.innerHTML=html;ov.onkeydown=e=>{if(e.key==='Escape')ov.remove()};document.body.appendChild(ov);return ov}
+function title(){
+ app.innerHTML=`<section class="hero fill">
+  <svg class="thread" viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60 C120 10 180 85 300 45 S480 10 600 50" fill="none" stroke="#e0433f" stroke-width="4" stroke-linecap="round"/></svg>
+  <h1 class="logo pop">ito</h1>
+  <div class="fan" aria-hidden="true">${[[7,-18],[34,-6],[58,6],[91,18]].map(([n,r])=>`<div class="mini" style="transform:rotate(${r}deg)">${n}</div>`).join('')}</div>
+  <p class="dim" style="margin:0">数字は言えない。言葉で伝えて、小さい順に並べよう。<br>1台を回して遊ぶ協力ゲーム（2〜10人）</p>
+  <div class="foot" style="width:min(360px,100%);margin:14px auto 0"><button class="btn" id="m-group">あそぶ</button><button class="btn ghost sm" id="rules">ルールを見る</button></div>
+ </section>`;
+ $('#m-group').onclick=setupGroup;
+ $('#rules').onclick=()=>{const ov=overlay(`<div class="panel ovp" style="width:min(460px,100%)"><h2>ルール</h2><div class="scr">${RULES}</div><div class="foot" style="margin-top:14px"><button class="btn" id="rc">とじる</button></div></div>`);ov.querySelector('#rc').onclick=()=>ov.remove();ov.querySelector('#rc').focus()};
+}
+
+/* ---------- 準備：みんなで ---------- */
+let draftNames=['プレイヤー1','プレイヤー2','プレイヤー3'],draftPool='std',draftPer=1,draftGenres=GENRES.map(G=>G.g);
+try{const s=JSON.parse(localStorage.getItem('ito-names'));if(Array.isArray(s)&&s.length>=2)draftNames=s}catch(e){}
+function setupGroup(){
+ const rows=draftNames.map((n,i)=>`<div class="row"><input data-i="${i}" value="${esc(n)}" maxlength="10" aria-label="プレイヤー${i+1}の名前">${draftNames.length>2?`<button class="mini-x" data-del="${i}" aria-label="削除">×</button>`:''}</div>`).join('');
+ app.innerHTML=`<div class="panel fill"><h2 style="margin:0">みんなで遊ぶ</h2><div class="scr">
+  <div class="row" style="justify-content:space-between;margin:4px 0 5px"><label style="margin:0">プレイヤー（${draftNames.length}人）</label>${draftNames.length<10?'<button class="linkbtn" id="add">＋ 追加</button>':''}</div><div class="players">${rows}</div>
+  <div class="row" style="gap:8px;align-items:end"><div style="flex:2"><label for="pool">お題の出し方</label><select id="pool">
+   <option value="std" ${draftPool==='std'?'selected':''}>標準からランダム</option>
+   <option value="write" ${draftPool==='write'?'selected':''}>その場で書く</option></select></div>
+  <div style="flex:1"><label for="per">1人の枚数</label><select id="per"><option value="1" ${draftPer===1?'selected':''}>1枚</option><option value="2" ${draftPer===2?'selected':''}>2枚</option></select></div></div>
+  <div id="gw" ${draftPool==='write'?'hidden':''}><label>ジャンル（複数選べます）</label><div class="chips">${GENRES.map(G=>`<button type="button" class="chip" aria-pressed="${draftGenres.includes(G.g)}" data-g="${esc(G.g)}">${esc(G.g)}<span>${G.list.length}</span></button>`).join('')}</div><p class="note" id="gn" style="margin:6px 0 0"></p></div>
+  </div><div class="foot"><div class="row"><button class="btn ghost" id="back" style="flex:1">もどる</button><button class="btn" id="go" style="flex:2">はじめる</button></div></div></div>`;
+ const sync=()=>app.querySelectorAll('[data-i]').forEach(el=>draftNames[el.dataset.i]=el.value.trim()||`プレイヤー${+el.dataset.i+1}`);
+ app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{sync();draftNames.splice(+b.dataset.del,1);setupGroup()});
+ const add=$('#add');if(add)add.onclick=()=>{sync();draftNames.push(`プレイヤー${draftNames.length+1}`);setupGroup()};
+ $('#pool').onchange=e=>{draftPool=e.target.value;$('#gw').hidden=draftPool==='write'};
+ const gcount=()=>{const n=THEMES.filter(x=>draftGenres.includes(x.g)).length;$('#gn').textContent=draftGenres.length?`${draftGenres.length}ジャンル・${n}題からランダムに出ます`:'ジャンルを1つ以上選んでください'};gcount();
+ app.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const g=b.dataset.g,i=draftGenres.indexOf(g);if(i<0)draftGenres.push(g);else draftGenres.splice(i,1);b.setAttribute('aria-pressed',i<0);gcount()});
+ $('#back').onclick=title;
+ $('#go').onclick=()=>{
+  sync();try{localStorage.setItem('ito-names',JSON.stringify(draftNames))}catch(e){}
+  if(draftPool==='std'&&!draftGenres.length){$('#gn').textContent='ジャンルを1つ以上選んでください';return}
+  draftPer=+$('#per').value;
+  S={players:draftNames.map(n=>({name:n})),pool:draftPool,genres:draftGenres.slice(),per:draftPer,round:1};
+  levelIntro();
+ };
+}
+
+/* ---------- レベル開始 ---------- */
+function pickTheme(){
+ const sel=S.genres&&S.genres.length?S.genres:GENRES.map(G=>G.g);const list=THEMES.filter(x=>sel.includes(x.g));
+ const c=list.filter(x=>x.t!==S.theme?.t);
+ S.theme=shuffle((c.length?c:list).slice())[0];
+}
+function levelIntro(){
+ S.theme=S.pool==='write'?null:(pickTheme(),S.theme);
+ introView();
+}
+function introView(editing){
+ const write=editing||!S.theme;
+ app.innerHTML=`${hud(true)}<div class="panel fill center"><div class="scr" style="display:flex;flex-direction:column;justify-content:center"><h2>ラウンド ${S.round}</h2><p class="dim">1人 ${S.per} 枚ずつ配ります。</p>
+  ${write?`<div style="text-align:start"><label>このラウンドのお題を書く</label>${themeForm('w')}</div></div><div class="foot"><div class="row">${S.theme?'<button class="btn ghost" id="wcancel" style="flex:1">やめる</button>':''}<button class="btn" id="wok" style="flex:2">このお題で決定</button></div></div>`
+  :`<div class="pop">${themeBox()}</div></div><div class="foot"><div class="row">${S.pool!=='write'?'<button class="btn ghost sm" id="re">引き直す</button>':''}<button class="btn ghost sm" id="edit">自分で書く</button></div><button class="btn" id="deal">カードを配る</button></div>`}
+  </div>`;
+ $('#quit').onclick=title;
+ if(write){
+  $('#wok').onclick=()=>{const f=readForm('w');if(!f)return;S.theme=f;introView()};
+  const wc=$('#wcancel');if(wc)wc.onclick=()=>introView();
+  $('#wt').focus();
+ }else{
+  const re=$('#re');if(re)re.onclick=()=>{pickTheme();introView()};
+  $('#edit').onclick=()=>introView(true);
+  $('#deal').onclick=deal;
+ }
+}
+function deal(){
+ const total=S.players.length*S.per;
+ const nums=shuffle(Array.from({length:100},(_,i)=>i+1)).slice(0,total);
+ S.cards=[];let k=0;
+ S.players.forEach((p,pi)=>{for(let j=0;j<S.per;j++)S.cards.push({id:'c'+k,owner:pi,n:nums[k++],expr:''})});
+ S.queue=S.players.map((_,pi)=>S.cards.filter(c=>c.owner===pi).sort((a,b)=>a.n-b.n));
+ S.qi=0;handoff();
+}
+
+/* ---------- みんなで：端末を回す ---------- */
+function handoff(){
+ if(S.qi>=S.players.length){S.order=S.queue.flat().map(c=>c.id);table();return}
+ const p=S.players[S.qi];
+ app.innerHTML=`${hud()}<div class="panel fill center"><p class="dim">端末を渡してください（${S.qi+1}/${S.players.length}人目）</p><div class="big back pop"><div class="ribbon">${esc(p.name)} さん</div></div><p class="dim">ほかの人は画面を見ないでね</p>
+  <div class="foot"><button class="btn gold" id="see">自分のカードを見る</button></div></div>`;
+ $('#see').onclick=secret;
+}
+function secret(){
+ const mine=S.queue[S.qi];
+ app.innerHTML=`${hud()}${themeBox()}<div class="panel fill center">
+  <p class="dim" style="margin:0 0 4px">${esc(S.players[S.qi].name)} さんのカード${mine.length>1?`（${mine.length}枚）`:''}</p>
+  <div class="hand">${mine.map((c,j)=>`<div><div class="big pop num ${mine.length>1?'sm':''} ${c.n>99?'w3':''}">${c.n}</div>${mine.length>1?`<div class="tag">${MARK[j]}</div>`:''}<div class="meter"><i style="left:${c.n}%"></i></div></div>`).join('')}</div>
+  <div class="scale" style="color:var(--dim)"><span>${esc(S.theme.lo)}</span><span>${esc(S.theme.hi)}</span></div>
+  <p class="note" style="margin:6px 0">覚えたら伏せてください。言葉は並べるときに入力します。</p>
+  <div class="foot"><button class="btn" id="ok">覚えた・カードを伏せる</button></div></div>`;
+ $('#ok').onclick=()=>{S.qi++;handoff()};
+}
+
+/* ---------- 卓：並べる ---------- */
+const MARK=['①','②','③','④'];
+function cardHTML(c,i){
+ const p=S.players[c.owner],multi=S.per>1,j=S.queue[c.owner].indexOf(c);
+ return `<li class="c" data-id="${c.id}"><div class="face" aria-label="伏せたカード">?</div>
+  <div><div class="who">${esc(p.name)}${multi?' '+MARK[j]:''}</div><input class="exin" data-ex="${c.id}" value="${esc(c.expr)}" maxlength="40" placeholder="言葉を入力" aria-label="${esc(p.name)}の言葉" autocomplete="off"><div class="warn"></div></div>
+  <div class="mv"><button data-up="${i}" aria-label="上へ">▲</button><button data-dn="${i}" aria-label="下へ">▼</button></div><div class="grip handle" aria-hidden="true">⋮⋮</div></li>`;
+}
+function table(){
+ const byId=Object.fromEntries(S.cards.map(c=>[c.id,c]));
+ app.innerHTML=`${hud()}${themeBox().replace('class="theme"','class="theme thin"')}
+  <div class="ends"><span>↑ 小さい</span><span class="dim" style="font-weight:500">右端 ⋮⋮ をドラッグ／▲▼で移動</span></div>
+  <div class="scr" id="lw"><ol id="line">${S.order.map((id,i)=>cardHTML(byId[id],i)).join('')}</ol></div>
+  <div class="ends"><span>↓ 大きい</span></div>
+  <div class="foot" id="tf"><div class="row"><button class="btn ghost sm" id="peek" style="flex:1">数字を確認</button><button class="btn gold" id="flip" style="flex:2">この順番でめくる</button></div></div>`;
+ const line=$('#line');
+ line.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const i=+(b.dataset.up??b.dataset.dn),t=b.dataset.up!=null?i-1:i+1;
+  if(t<0||t>=S.order.length)return;
+  move(i,t);
+ };
+ /* FLIP：入れ替えたカードがスッと動くように */
+ const renum=()=>{[...line.children].forEach((li,k)=>{li.querySelector('[data-up]').dataset.up=k;li.querySelector('[data-dn]').dataset.dn=k});S.order=[...line.children].map(li=>li.dataset.id)};
+ const move=(i,t)=>{
+  const lis=[...line.children],top=new Map(lis.map(li=>[li,li.getBoundingClientRect().top]));
+  const a=lis[i],b=lis[t];
+  if(t<i)line.insertBefore(a,b);else line.insertBefore(b,a);
+  renum();sfx('swap');
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(const li of [a,b]){
+   const dy=top.get(li)-li.getBoundingClientRect().top;if(!dy||still)continue;
+   li.style.transition='none';li.style.transform=`translateY(${dy}px)`;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{li.style.transition='transform .3s cubic-bezier(.2,.9,.25,1.15),scale .2s,box-shadow .2s';li.style.transform=''}));
+  }
+  a.classList.add('lift');clearTimeout(a._lt);a._lt=setTimeout(()=>{a.classList.remove('lift');a.style.transition=''},320);
+  setTimeout(()=>a.scrollIntoView({block:'nearest',behavior:still?'auto':'smooth'}),40);
+ };
+ const chk=el=>{const bad=/[0-9０-９]/.test(el.value);el.classList.toggle('bad',bad);el.nextElementSibling.textContent=bad?'数字そのものは使えません':''};
+ line.querySelectorAll('.exin').forEach(el=>{chk(el);el.oninput=()=>{byId[el.dataset.ex].expr=el.value.trim();chk(el)}});
+ /* ドラッグ（右端の ⋮⋮ をつかむ）。指でのスクロールは邪魔しない */
+ const lw=$('#lw');let D=null;
+ const flipFrom=(el,top)=>{const dy=top-el.getBoundingClientRect().top;if(!dy)return;el.style.transition='none';el.style.transform=`translateY(${dy}px)`;requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.transition='transform .22s cubic-bezier(.2,.9,.25,1)';el.style.transform=''}))};
+ const dragMove=y=>{
+  const {li}=D;D.y=y;
+  const set=()=>li.style.transform=`translateY(${y-D.y0+(lw.scrollTop-D.s0)}px)`;
+  set();
+  const r=li.getBoundingClientRect(),mid=r.top+r.height/2;
+  const swap=(other,down)=>{const t=other.getBoundingClientRect().top,before=li.offsetTop;
+   if(down)line.insertBefore(other,li);else line.insertBefore(li,other);
+   D.y0+=li.offsetTop-before;flipFrom(other,t);sfx('swap');set()};
+  const nx=li.nextElementSibling,pv=li.previousElementSibling;
+  if(nx){const n=nx.getBoundingClientRect();if(mid>n.top+n.height/2)return swap(nx,true)}
+  if(pv){const q=pv.getBoundingClientRect();if(mid<q.top+q.height/2)return swap(pv,false)}
+ };
+ const tick=()=>{if(!D)return;const r=lw.getBoundingClientRect(),e=50;let v=0;
+  if(D.y<r.top+e)v=-Math.ceil((r.top+e-D.y)/5);else if(D.y>r.bottom-e)v=Math.ceil((D.y-(r.bottom-e))/5);
+  if(v){lw.scrollTop+=v;dragMove(D.y)}D.raf=requestAnimationFrame(tick)};
+ line.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');if(!g||D)return;e.preventDefault();
+  const li=g.closest('.c');g.setPointerCapture(e.pointerId);
+  D={li,g,id:e.pointerId,y0:e.clientY,y:e.clientY,s0:lw.scrollTop,from:[...line.children].indexOf(li)};
+  li.style.transition='none';li.classList.add('lift','drag');sfx('swap');D.raf=requestAnimationFrame(tick);
+ });
+ line.addEventListener('pointermove',e=>{if(D&&e.pointerId===D.id){e.preventDefault();dragMove(e.clientY)}});
+ const drop=e=>{if(!D||e.pointerId!==D.id)return;const {li,raf}=D;cancelAnimationFrame(raf);D=null;
+  li.style.transition='transform .2s cubic-bezier(.2,.9,.25,1)';li.style.transform='';
+  setTimeout(()=>{li.classList.remove('lift','drag');li.style.transition=''},200);renum()};
+ line.addEventListener('pointerup',drop);line.addEventListener('pointercancel',drop);
+ $('#flip').onclick=reveal;
+ $('#peek').onclick=peek;
+}
+
+/* ---------- 自分の数字を確認（オーバーレイ） ---------- */
+function peek(){
+ const ov=document.createElement('div');ov.className='ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
+ const close=()=>ov.remove();
+ const pick=()=>{ov.innerHTML=`<div class="panel ovp"><h2>だれの数字？</h2><p class="dim">確認する人だけが画面を見てください</p><div class="stackbtn">${S.players.map((p,i)=>`<button class="btn ghost" data-p="${i}">${esc(p.name)}</button>`).join('')}<button class="btn" id="pc">閉じる</button></div></div>`;
+  ov.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>show(+b.dataset.p));ov.querySelector('#pc').onclick=close};
+ const show=i=>{const mine=S.queue[i];
+  ov.innerHTML=`<div class="panel ovp"><p class="dim">${esc(S.players[i].name)} さんのカード</p><div class="hand">${mine.map((c,j)=>`<div><div class="big num sm ${c.n>99?'w3':''}">${c.n}</div>${mine.length>1?`<div class="tag">${MARK[j]}</div>`:''}</div>`).join('')}</div><div class="stackbtn"><button class="btn" id="hide">隠して閉じる</button><button class="btn ghost" id="other">ほかの人を選ぶ</button></div></div>`;
+  ov.querySelector('#hide').onclick=close;ov.querySelector('#other').onclick=pick};
+ ov.onkeydown=e=>{if(e.key==='Escape')close()};
+ document.body.appendChild(ov);pick();ov.querySelector('button').focus();
+}
+
+/* ---------- めくる ---------- */
+function reveal(){
+ const bad=app.querySelector('.exin.bad');if(bad){bad.focus();return}
+ $('#tf').remove();
+ app.querySelectorAll('.exin').forEach(el=>{const d=document.createElement('div');d.className='expr';d.textContent=el.value.trim()||'（言葉なし）';el.replaceWith(d)});
+ app.querySelectorAll('.mv,.grip').forEach(m=>m.remove());
+ const byId=Object.fromEntries(S.cards.map(c=>[c.id,c]));
+
+ const lis=[...$('#line').children];
+ let max=0,miss=0,i=0,streak=0;const res=[];S.res=res;
+ const step=()=>{
+  if(i>=lis.length){setTimeout(()=>finish(miss,lis.map(li=>byId[li.dataset.id])),700);return}
+  const li=lis[i],c=byId[li.dataset.id],f=li.querySelector('.face');
+  li.scrollIntoView({block:'nearest',behavior:'smooth'});
+  f.classList.add('flip');sfx('flip');
+  setTimeout(()=>{
+   f.textContent=c.n;f.classList.add('up');if(c.n>99)f.classList.add('w3');
+   const st=document.createElement('span');
+   if(c.n<max){li.classList.add('miss');miss++;st.className='stamp x';st.textContent='×';sfx('miss');const fl=document.createElement('div');fl.className='flash';document.body.appendChild(fl);setTimeout(()=>fl.remove(),600)}
+   else{li.classList.add('ok');max=c.n;streak++;st.className='stamp o';st.textContent='○';sfx('ok',streak)}
+   res.push(c.n<max);li.appendChild(st);
+  },180);
+  i++;setTimeout(step,760);
+ };
+ step();
+}
+function finish(miss,placed,again){
+ const sorted=[...S.cards].sort((a,b)=>a.n-b.n),n=S.cards.length,perfect=!miss;
+ let mx=0;const beads=placed.map((c,i)=>{const bad=c.n<mx;if(!bad)mx=c.n;return{n:c.n,bad}});
+ const chain=beads.map((b,i)=>(i?`<i class="${b.bad?'brk':'lnk'}"></i>`:'')+`<span class="bead ${b.bad?'x':''} ${b.n>99?'w3':''}" style="animation-delay:${i*60}ms">${b.n}</span>`).join('');
+ const sub=perfect?'糸がひとつにつながった！':miss===1?'おしい！あと1枚':miss/n<.5?'いい線いってる！':'糸がほつれちゃった…';
+ const ov=overlay(`<div class="panel result ovp pop${perfect?' perfect':''}" style="width:min(480px,100%)"><div class="scr"><h2>${perfect?'パーフェクト！':'ミス '+miss+' 枚'}</h2><p class="sub">${sub}</p>
+  <div class="beads" aria-label="めくった順の数字">${chain}</div>
+  <p class="score">${n-miss} / ${n} 枚 成功</p>
+  <details><summary>正しい順番と言葉を見る</summary><ol style="text-align:start">${sorted.map(c=>`<li><b>${c.n}</b> ${esc(S.players[c.owner].name)}：${esc(c.expr||'（言葉なし）')}</li>`).join('')}</ol></details></div>
+  <div class="foot" style="margin-top:12px"><button class="btn" id="next">次のお題で遊ぶ</button><div class="row"><button class="btn ghost sm" id="board">盤面</button><button class="btn ghost sm" id="setup">設定</button><button class="btn ghost sm" id="top">タイトル</button></div></div></div>`);
+ const close=()=>ov.remove();
+ ov.querySelector('#board').onclick=()=>{close();const f=document.createElement('div');f.className='foot';f.innerHTML='<button class="btn" id="back2">結果にもどる</button>';app.appendChild(f);f.querySelector('#back2').onclick=()=>{f.remove();finish(miss,placed,1)}};
+ if(!again){sfx(perfect?'perfect':'end');if(perfect)confetti()}
+ ov.querySelector('#next').onclick=()=>{close();S.round++;levelIntro()};
+ ov.querySelector('#setup').onclick=()=>{close();setupGroup()};
+ ov.querySelector('#top').onclick=()=>{close();title()};
+}
+function confetti(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const cv=document.createElement('canvas');cv.id='confetti';document.body.appendChild(cv);
+ const x=cv.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);
+ const W=cv.width=innerWidth*dpr,H=cv.height=innerHeight*dpr;
+ const cols=['#e0433f','#f2b84b','#f7efe0','#7fb2ff','#3a9b6a'];
+ const P=Array.from({length:160},()=>({x:W/2+(Math.random()-.5)*W*.3,y:H*.35,vx:(Math.random()-.5)*16*dpr,vy:(-Math.random()*14-4)*dpr,r:Math.random()*Math.PI,vr:(Math.random()-.5)*.3,w:(6+Math.random()*6)*dpr,h:(10+Math.random()*8)*dpr,c:cols[Math.random()*cols.length|0]}));
+ let t=0;const loop=()=>{x.clearRect(0,0,W,H);t++;
+  for(const p of P){p.vy+=.35*dpr;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(t*.1+p.r)));x.restore()}
+  if(t<200)requestAnimationFrame(loop);else cv.remove()};
+ loop();
+}
+
+title();
+}
+</script>
+</body>
+</html>
